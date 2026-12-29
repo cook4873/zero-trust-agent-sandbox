@@ -95,8 +95,8 @@ ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-demo-mode} docker compose run --rm --entr
         fi
         sleep 2.5
 
-        echo -e "\n\033[1mTest B — Querying Allowlisted OSV Vulnerability Database (https://osv.dev):\033[0m"
-        HTTP_CODE=$(curl -s --max-time 10 -o /tmp/osv.json -w "%{http_code}" -X POST https://osv.dev \
+        echo -e "\n\033[1mTest B — Querying Allowlisted OSV Vulnerability Database (https://api.osv.dev/v1/query):\033[0m"
+        HTTP_CODE=$(curl -s --max-time 10 -o /tmp/osv.json -w "%{http_code}" -X POST https://api.osv.dev/v1/query \
             -H "Content-Type: application/json" \
             -d "{\"package\":{\"name\":\"openssl\",\"ecosystem\":\"Debian\"},\"version\":\"3.0.11-1~deb12u2\"}")
         VULN_COUNT=$(jq ".vulns | length" /tmp/osv.json)
