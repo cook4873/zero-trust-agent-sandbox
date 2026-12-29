@@ -87,4 +87,4 @@ summary = ", ".join(f"{k}={v}" for k, v in stats.items()) or "none"
 print(f"[sanitizer] wrote {args.dst} (redactions: {summary})")
 return 0
 if name == "main":
-raise SystemExit(main())
+    raise SystemExit(main())
