@@ -4,8 +4,10 @@
 
 A defense-in-depth, ephemeral container architecture for isolating autonomous LLM security agents (such as Claude Code) during vulnerability triage, SBOM analysis, and remediation drafting.
 
-## End-to-End Walkthrough
-![Zero-Trust Agent Sandbox Demo](docs/demo.svg)
+## Live Containment & Triage Demo
+Real Docker execution proving secret/IP scrubbing, `UID 10001` zero-capability isolation, read-only root/input filesystems, Squid `403` blocking of unauthorized outbound domains, and allowlisted vulnerability API access:
+
+![Zero-Trust Agent Sandbox Live Demo](docs/demo.svg)
 
 ## Problem Statement
 Autonomous coding and security agents require access to sensitive artifacts (Software Bills of Materials, CVE audit logs, configuration baselines) and external intelligence feeds. Running an LLM agent directly on an engineering workstation or bastion host exposes SSH keys, cloud credentials, internal network routes, and production filesystems to prompt injection, hallucinated commands, or unauthorized data exfiltration.
