@@ -2,7 +2,7 @@ services:
   egress-proxy:
     image: ubuntu/squid:6.6-24.04_beta
     container_name: zt-egress-proxy
-    command: ["squid", "-N", "-f", "/etc/squid/squid.conf"]
+    entrypoint: ["squid", "-N", "-f", "/etc/squid/squid.conf"]
     read_only: true
     tmpfs:
       - /var/spool/squid:uid=13,gid=13,mode=0750
