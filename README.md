@@ -1,5 +1,7 @@
 # Zero-Trust Agent Sandbox (`zero-trust-agent-sandbox`)
 
+[![Security & Lint Checks](https://github.com)](https://github.com)
+
 A defense-in-depth, ephemeral container architecture for isolating autonomous LLM security agents (such as Claude Code) during vulnerability triage, SBOM analysis, and remediation drafting.
 
 ## Problem Statement
