@@ -1,0 +1,38 @@
+{
+"bomFormat": "CycloneDX",
+"specVersion": "1.5",
+"version": 1,
+"metadata": {
+"timestamp": "2026-12-28T14:00:00Z",
+"component": {
+"type": "application",
+"name": "internal-edge-gateway",
+"version": "2.4.1",
+"properties": [
+{ "name": "host", "value": "gw-prod-01.corp" },
+{ "name": "mgmt_ip", "value": "10.24.18.42" },
+{ "name": "ci_token", "value": "ghp_ExampleFakeTokenForSanitizerTest123456" }
+]
+}
+},
+"components": [
+{
+"type": "library",
+"name": "openssl",
+"version": "3.0.11",
+"purl": "pkg:deb/debian/openssl@3.0.11-1~deb12u2?arch=amd64"
+},
+{
+"type": "library",
+"name": "libexpat1",
+"version": "2.5.0",
+"purl": "pkg:deb/debian/libexpat1@2.5.0-1?arch=amd64"
+},
+{
+"type": "library",
+"name": "curl",
+"version": "7.88.1",
+"purl": "pkg:deb/debian/curl@7.88.1-10+deb12u5?arch=amd64"
+}
+]
+}
