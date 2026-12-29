@@ -2,7 +2,7 @@ services:
   egress-proxy:
     image: ubuntu/squid:6.6-24.04_beta
     container_name: zt-egress-proxy
-    entrypoint: ["squid", "-N", "-f", "/etc/squid/squid.conf"]
+    entrypoint: ["/usr/sbin/squid", "-N", "-f", "/etc/squid/squid.conf"]
     read_only: true
     tmpfs:
       - /var/spool/squid:uid=13,gid=13,mode=0750
@@ -34,7 +34,7 @@ services:
       - /tmp:uid=10001,gid=10001,size=128m,noexec,nosuid
       - /home/sandbox:uid=10001,gid=10001,size=64m,nosuid
     environment:
-      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-demo-mode}
       - HTTP_PROXY=http://172.30.0.2:3128
       - HTTPS_PROXY=http://172.30.0.2:3128
       - http_proxy=http://172.30.0.2:3128

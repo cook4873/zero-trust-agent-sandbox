@@ -104,7 +104,7 @@ ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-demo-mode} docker compose run --rm --entr
     '
 
 echo -e "\n${DIM}Live Squid Proxy Audit Log (zt-egress-proxy):${RESET}"
-docker logs zt-egress-proxy 2>&1 | grep -E "TCP_DENIED|TCP_TUNNEL" | tail -n 4 | sed 's/^/  /'
+docker exec zt-egress-proxy cat /var/log/squid/access.log 2>/dev/null | grep -E "TCP_DENIED|TCP_TUNNEL" | tail -n 4 | sed 's/^/  /'
 pause 5
 
 # ------------------------------------------------------------------------------
