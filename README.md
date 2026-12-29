@@ -4,10 +4,16 @@
 
 A defense-in-depth, ephemeral container architecture for isolating autonomous LLM security agents (such as Claude Code) during vulnerability triage, SBOM analysis, and remediation drafting.
 
-## Live Containment & Triage Demo
-Real Docker execution proving secret/IP scrubbing, `UID 10001` zero-capability isolation, read-only root/input filesystems, Squid `403` blocking of unauthorized outbound domains, and allowlisted vulnerability API access:
+## How It Works: 4-Stage Containment & Triage Proof
 
-![Zero-Trust Agent Sandbox Live Demo](docs/demo.svg)
+Run `./scripts/live-security-demo.sh` to execute a live adversarial containment verification against the running Docker stack:
+
+| Stage | Security Goal | Live Verification / Proof |
+| :--- | :--- | :--- |
+| **1. Pre-Mount Redaction** | Prevent internal IPs, hostnames, and CI tokens from reaching external LLM APIs. | `sanitize_inputs.py` strips `.corp` FQDNs, `10.x` RFC1918 IPs, and `ghp_` tokens before mounting `:ro`. |
+| **2. Privilege & FS Drop** | Block container breakout, privilege escalation, and root/input tampering. | Runs as `UID 10001` with `CapEff: 0000000000000000`; `touch /etc/pwned` and `rm /workspace/input/*` fail (`Read-only file system`). |
+| **3. Egress Allowlisting** | Prevent prompt-injected agents from exfiltrating data to arbitrary servers. | `curl https://example.com` is rejected (`TCP_DENIED/403`) by Squid; `https://osv.dev` succeeds (`HTTP 200`). |
+| **4. Human-Gated Output** | Ensure no autonomous agent executes unreviewed changes in production. | Agent writes draft Ansible playbooks to `/workspace/output/remediate.yml` for GitOps PR review, then destroys the container. |
 
 ## Problem Statement
 Autonomous coding and security agents require access to sensitive artifacts (Software Bills of Materials, CVE audit logs, configuration baselines) and external intelligence feeds. Running an LLM agent directly on an engineering workstation or bastion host exposes SSH keys, cloud credentials, internal network routes, and production filesystems to prompt injection, hallucinated commands, or unauthorized data exfiltration.

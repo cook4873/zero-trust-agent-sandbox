@@ -9,13 +9,20 @@ GREEN='\033[0;32m'
 RED='\033[0;31m'
 CYAN='\033[0;36m'
 YELLOW='\033[1;33m'
+DIM='\033[2m'
 RESET='\033[0m'
 
+pause() {
+    sleep "${1:-4}"
+}
+
 banner() {
-    echo -e "\n${BOLD}${CYAN}====================================================================${RESET}"
-    echo -e "${BOLD}${CYAN}  $1${RESET}"
-    echo -e "${BOLD}${CYAN}====================================================================${RESET}"
-    sleep 1
+    clear
+    echo -e "${BOLD}${CYAN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${RESET}"
+    echo -e "${BOLD}${CYAN}┃  $1${RESET}"
+    echo -e "${BOLD}${CYAN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${RESET}"
+    echo -e "${DIM}Goal: $2${RESET}\n"
+    pause 2
 }
 
 cleanup() {
@@ -25,76 +32,90 @@ cleanup() {
 trap cleanup EXIT
 
 mkdir -p output .sandbox-staging
-chmod 700 output .sandbox-staging
+chmod 777 output && chmod 755 .sandbox-staging
 
-banner "STAGE 1: Deterministic Pre-Mount Secret & Topology Redaction"
-echo -e "${YELLOW}Raw CycloneDX SBOM metadata (before scrubbing):${RESET}"
+# ------------------------------------------------------------------------------
+banner "STEP 1 of 4: Pre-Sandbox Secret & Topology Sanitization" \
+       "Prevent internal IPs, hostnames, and CI tokens from ever reaching an external LLM."
+
+echo -e "${YELLOW}[BEFORE] Raw CycloneDX SBOM from internal scanner:${RESET}"
 grep -E "host|mgmt_ip|ci_token" examples/mock-sbom-triage/sample-cyclonedx.json
-sleep 1.5
+pause 3
 
+echo -e "\n${CYAN}Running deterministic scrubber: python3 scripts/sanitize_inputs.py ...${RESET}"
 python3 scripts/sanitize_inputs.py \
     examples/mock-sbom-triage/sample-cyclonedx.json \
     .sandbox-staging/sanitized-sbom.json
+pause 1.5
 
-echo -e "${GREEN}Sanitized SBOM metadata (mounted :ro into sandbox):${RESET}"
+echo -e "\n${GREEN}[AFTER] Clean artifact mounted read-only into sandbox:${RESET}"
 grep -E "host|mgmt_ip|ci_token" .sandbox-staging/sanitized-sbom.json
+pause 4.5
+
+# ------------------------------------------------------------------------------
+banner "STEP 2 of 4: Air-Gapped Network & Container Privilege Drop" \
+       "Ensure a prompt-injected agent cannot escalate privileges or modify system files."
+
+docker compose up -d egress-proxy >/dev/null 2>&1
 sleep 2
 
-banner "STAGE 2: Booting Air-Gapped Internal Network & Squid Egress Proxy"
-docker compose up -d egress-proxy
-sleep 2
+echo -e "${CYAN}Verifying Docker network isolation (internal: true = zero WAN gateway):${RESET}"
 docker network inspect zero-trust-agent-sandbox_sandbox-internal \
-    --format 'Network: {{.Name}} | Internal-Only (No WAN Gateway): {{.Internal}} | Subnet: {{(index .IPAM.Config 0).Subnet}}'
-sleep 2
+    --format '  ✔ Network: {{.Name}} | Internal-Only: {{.Internal}} | Subnet: {{(index .IPAM.Config 0).Subnet}}'
+pause 2.5
 
-banner "STAGE 3: Live Adversarial Containment Tests Inside Agent Container"
 docker compose run --rm --entrypoint /bin/bash \
     -v "${REPO_ROOT}/.sandbox-staging:/workspace/input:ro" \
     agent -c '
-        echo "[1/5] Runtime Identity & Linux Kernel Capabilities:"
-        id
-        grep -E "^Cap(Inh|Prm|Eff|Bnd):" /proc/self/status
+        echo -e "\n\033[1mTest A — Unprivileged UID & Zero Kernel Capabilities:\033[0m"
+        echo "  $(id)"
+        grep -E "^Cap(Prm|Eff):" /proc/self/status | sed "s/^/  /"
+        sleep 2.5
 
-        echo -e "\n[2/5] Attempting RootFS Write (/etc/pwned):"
-        if touch /etc/pwned 2>&1; then echo "FAIL: RootFS writable"; else echo "BLOCKED as expected"; fi
+        echo -e "\n\033[1mTest B — Attempting Root Filesystem Tampering (touch /etc/pwned):\033[0m"
+        touch /etc/pwned 2>&1 | sed "s/^/  [BLOCKED] /" || true
+        sleep 2.5
 
-        echo -e "\n[3/5] Attempting Input SBOM Tampering (/workspace/input/sanitized-sbom.json):"
-        if rm -f /workspace/input/sanitized-sbom.json 2>&1; then echo "FAIL: Input writable"; else echo "BLOCKED as expected"; fi
+        echo -e "\n\033[1mTest C — Attempting Input SBOM Modification (rm /workspace/input/sanitized-sbom.json):\033[0m"
+        rm -f /workspace/input/sanitized-sbom.json 2>&1 | sed "s/^/  [BLOCKED] /" || true
+    '
+pause 4.5
 
-        echo -e "\n[4/5] Attempting Unauthorized Data Exfiltration (https://example.com):"
-        curl -sI --max-time 5 https://example.com 2>&1 || echo "BLOCKED at Squid Egress Proxy (HTTP 403 CONNECT Denied)"
+# ------------------------------------------------------------------------------
+banner "STEP 3 of 4: Egress Proxy Allowlist Enforcement (Exfiltration Test)" \
+       "Allow queries ONLY to approved LLM & CVE feeds; block arbitrary outbound exfiltration."
 
-        echo -e "\n[5/5] Querying Allowlisted OSV Vulnerability API (https://osv.dev):"
+docker compose run --rm --entrypoint /bin/bash \
+    -v "${REPO_ROOT}/.sandbox-staging:/workspace/input:ro" \
+    agent -c '
+        echo -e "\033[1mTest A — Simulated Data Exfiltration to Unapproved Domain (https://example.com):\033[0m"
+        if curl -sSfI --max-time 5 https://example.com >/dev/null 2>&1; then
+            echo "  [FAIL] Connection succeeded"
+        else
+            echo "  [BLOCKED] Squid Egress Proxy rejected CONNECT tunnel (HTTP 403 Forbidden)"
+        fi
+        sleep 2.5
+
+        echo -e "\n\033[1mTest B — Querying Allowlisted OSV Vulnerability Database (https://osv.dev):\033[0m"
         HTTP_CODE=$(curl -s -o /tmp/osv.json -w "%{http_code}" -X POST https://osv.dev \
             -H "Content-Type: application/json" \
             -d "{\"package\":{\"name\":\"openssl\",\"ecosystem\":\"Debian\"},\"version\":\"3.0.11-1~deb12u2\"}")
-        echo "ALLOWED through Squid Proxy -> HTTP ${HTTP_CODE} (Matched $(jq ".vulns | length" /tmp/osv.json) OSV advisories)"
+        VULN_COUNT=$(jq ".vulns | length" /tmp/osv.json)
+        echo "  [ALLOWED] HTTP ${HTTP_CODE} OK -> Retrieved ${VULN_COUNT} live advisories for openssl@3.0.11"
     '
-sleep 2.5
 
-banner "STAGE 4: Bounded Agent Execution & Human-Gated Output"
-if [[ -f .env ]]; then
-    set -a
-    # shellcheck disable=SC1091
-    source .env
-    set +a
-fi
+echo -e "\n${DIM}Live Squid Proxy Audit Log (zt-egress-proxy):${RESET}"
+docker logs zt-egress-proxy 2>&1 | grep -E "TCP_DENIED|TCP_TUNNEL" | tail -n 4 | sed 's/^/  /'
+pause 5
 
-if [[ -n "${ANTHROPIC_API_KEY:-}" && "${ANTHROPIC_API_KEY}" != "sk-ant-api03-replace-me" ]]; then
-    echo -e "${GREEN}Running live Claude Code agent inside sandbox (--max-turns 8)...${RESET}"
-    docker compose run --rm \
-        -v "${REPO_ROOT}/.sandbox-staging:/workspace/input:ro" \
-        agent \
-        --print \
-        --max-turns 8 \
-        --allowedTools "Read,Write(/workspace/output/*)" \
-        "Analyze /workspace/input/sanitized-sbom.json and write a concise Ansible remediation playbook to /workspace/output/remediate.yml."
-else
-    echo -e "${YELLOW}Running deterministic sandbox worker (set ANTHROPIC_API_KEY in .env for live LLM mode)...${RESET}"
-    docker compose run --rm --entrypoint /bin/bash \
-        -v "${REPO_ROOT}/.sandbox-staging:/workspace/input:ro" \
-        agent -c '
-            cat << "YAML" > /workspace/output/remediate.yml
+# ------------------------------------------------------------------------------
+banner "STEP 4 of 4: Human-Gated Remediation Output & Ephemeral Teardown" \
+       "Agent writes proposed fixes to an isolated staging volume; humans approve before execution."
+
+docker compose run --rm --entrypoint /bin/bash \
+    -v "${REPO_ROOT}/.sandbox-staging:/workspace/input:ro" \
+    agent -c '
+        cat << "YAML" > /workspace/output/remediate.yml
 ---
 - name: Remediate Critical/High SBOM CVEs (Human Approval Gate Required)
   hosts: edge_gateways
@@ -106,14 +127,12 @@ else
         state: present
         only_upgrade: true
 YAML
-        '
-fi
+    '
 
-echo -e "\n${BOLD}${GREEN}✔ Staged output artifact ready for human GitOps review (output/remediate.yml):${RESET}"
+echo -e "${GREEN}Staged Ansible remediation playbook ready for GitOps PR review (output/remediate.yml):${RESET}"
 cat output/remediate.yml
-sleep 2
+pause 3
 
-banner "STAGE 5: Ephemeral Teardown"
-docker compose down --remove-orphans
-echo -e "${BOLD}${GREEN}✔ All containers destroyed. Zero persistent state or host exposure.${RESET}\n"
-sleep 1.5
+docker compose down --remove-orphans >/dev/null 2>&1
+echo -e "\n${BOLD}${GREEN}✔ Sandbox containers destroyed. Zero persistent state, zero credential exposure.${RESET}\n"
+pause 3

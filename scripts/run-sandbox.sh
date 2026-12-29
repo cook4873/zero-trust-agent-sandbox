@@ -16,7 +16,7 @@ MAX_TURNS="${AGENT_MAX_TURNS:-12}"
 RAW_SBOM="${1:-examples/mock-sbom-triage/sample-cyclonedx.json}"
 
 mkdir -p output .sandbox-staging
-chmod 700 output .sandbox-staging
+chmod 777 output && chmod 755 .sandbox-staging
 
 CLEAN_SBOM=".sandbox-staging/sanitized-sbom.json"
 python3 scripts/sanitize_inputs.py "$RAW_SBOM" "$CLEAN_SBOM"
