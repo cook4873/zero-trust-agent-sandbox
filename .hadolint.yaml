@@ -1,0 +1,5 @@
+# Allow unpinned Debian security patches so image rebuilds always pull latest CVE fixes
+# and avoid 404s when upstream Debian mirrors rotate point-release versions.
+ignored:
+  - DL3008
+  - DL3016
