@@ -1,0 +1,65 @@
+services:
+  egress-proxy:
+    image: ubuntu/squid:6.6-24.04_beta
+    container_name: zt-egress-proxy
+    read_only: true
+    tmpfs:
+      - /var/spool/squid:uid=13,gid=13,mode=0750
+      - /var/log/squid:uid=13,gid=13,mode=0750
+      - /run:uid=13,gid=13,mode=0755
+    volumes:
+      - ./policy/squid-egress.conf:/etc/squid/squid.conf:ro
+    networks:
+      sandbox-internal:
+        ipv4_address: 172.30.0.2
+      egress-wan:
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - SETUID
+      - SETGID
+      - DAC_OVERRIDE
+
+  agent:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: zt-security-agent
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:uid=10001,gid=10001,size=128m,noexec,nosuid
+      - /home/sandbox:uid=10001,gid=10001,size=64m,nosuid
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - HTTP_PROXY=http://172.30.0.2:3128
+      - HTTPS_PROXY=http://172.30.0.2:3128
+      - NO_PROXY=localhost,127.0.0.1
+    volumes:
+      - ./examples/mock-sbom-triage:/workspace/input:ro
+      - ./output:/workspace/output:rw
+    networks:
+      - sandbox-internal
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=./policy/seccomp-agent.json
+    pids_limit: 128
+    mem_limit: 1g
+    cpus: 1.0
+    depends_on:
+      - egress-proxy
+
+networks:
+  # Air-gapped from host LAN and internet; only routes to egress-proxy
+  sandbox-internal:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+  egress-wan:
+    driver: bridge
