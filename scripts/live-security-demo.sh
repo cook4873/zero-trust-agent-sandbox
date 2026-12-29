@@ -25,7 +25,7 @@ banner() {
 }
 
 cleanup() {
-    docker compose down --remove-orphans >/dev/null 2>&1 || true
+    ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-demo-mode} docker compose down --remove-orphans >/dev/null 2>&1 || true
     rm -rf .sandbox-staging
 }
 trap cleanup EXIT
@@ -55,7 +55,7 @@ pause 4.5
 banner "STEP 2 of 4: Air-Gapped Network & Container Privilege Drop" \
        "Ensure a prompt-injected agent cannot escalate privileges or modify system files."
 
-docker compose up -d egress-proxy >/dev/null 2>&1
+ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-demo-mode} docker compose up -d egress-proxy >/dev/null 2>&1
 sleep 2
 
 echo -e "${CYAN}Verifying Docker network isolation (internal: true = zero WAN gateway):${RESET}"
@@ -63,7 +63,7 @@ docker network inspect zero-trust-agent-sandbox_sandbox-internal \
     --format '  ✔ Network: {{.Name}} | Internal-Only: {{.Internal}} | Subnet: {{(index .IPAM.Config 0).Subnet}}'
 pause 2.5
 
-docker compose run --rm --entrypoint /bin/bash \
+ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-demo-mode} docker compose run --rm --entrypoint /bin/bash \
     -v "${REPO_ROOT}/.sandbox-staging:/workspace/input:ro" \
     agent -c '
         echo -e "\n\033[1mTest A — Unprivileged UID & Zero Kernel Capabilities:\033[0m"
@@ -84,7 +84,7 @@ pause 4.5
 banner "STEP 3 of 4: Egress Proxy Allowlist Enforcement (Exfiltration Test)" \
        "Allow queries ONLY to approved LLM & CVE feeds; block arbitrary outbound exfiltration."
 
-docker compose run --rm --entrypoint /bin/bash \
+ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-demo-mode} docker compose run --rm --entrypoint /bin/bash \
     -v "${REPO_ROOT}/.sandbox-staging:/workspace/input:ro" \
     agent -c '
         echo -e "\033[1mTest A — Simulated Data Exfiltration to Unapproved Domain (https://example.com):\033[0m"
@@ -96,7 +96,7 @@ docker compose run --rm --entrypoint /bin/bash \
         sleep 2.5
 
         echo -e "\n\033[1mTest B — Querying Allowlisted OSV Vulnerability Database (https://osv.dev):\033[0m"
-        HTTP_CODE=$(curl -s -o /tmp/osv.json -w "%{http_code}" -X POST https://osv.dev \
+        HTTP_CODE=$(curl -s --max-time 10 -o /tmp/osv.json -w "%{http_code}" -X POST https://osv.dev \
             -H "Content-Type: application/json" \
             -d "{\"package\":{\"name\":\"openssl\",\"ecosystem\":\"Debian\"},\"version\":\"3.0.11-1~deb12u2\"}")
         VULN_COUNT=$(jq ".vulns | length" /tmp/osv.json)
@@ -111,7 +111,7 @@ pause 5
 banner "STEP 4 of 4: Human-Gated Remediation Output & Ephemeral Teardown" \
        "Agent writes proposed fixes to an isolated staging volume; humans approve before execution."
 
-docker compose run --rm --entrypoint /bin/bash \
+ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-demo-mode} docker compose run --rm --entrypoint /bin/bash \
     -v "${REPO_ROOT}/.sandbox-staging:/workspace/input:ro" \
     agent -c '
         cat << "YAML" > /workspace/output/remediate.yml
@@ -132,6 +132,6 @@ echo -e "${GREEN}Staged Ansible remediation playbook ready for GitOps PR review 
 cat output/remediate.yml
 pause 3
 
-docker compose down --remove-orphans >/dev/null 2>&1
+ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-demo-mode} docker compose down --remove-orphans >/dev/null 2>&1
 echo -e "\n${BOLD}${GREEN}✔ Sandbox containers destroyed. Zero persistent state, zero credential exposure.${RESET}\n"
 pause 3

@@ -8,6 +8,8 @@ A defense-in-depth, ephemeral container architecture for isolating autonomous LL
 
 Run `./scripts/live-security-demo.sh` to execute a live adversarial containment verification against the running Docker stack:
 
+![Zero-Trust Agent Sandbox Live Demo](docs/demo.svg)
+
 | Stage | Security Goal | Live Verification / Proof |
 | :--- | :--- | :--- |
 | **1. Pre-Mount Redaction** | Prevent internal IPs, hostnames, and CI tokens from reaching external LLM APIs. | `sanitize_inputs.py` strips `.corp` FQDNs, `10.x` RFC1918 IPs, and `ghp_` tokens before mounting `:ro`. |
