@@ -36,6 +36,8 @@ services:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
       - HTTP_PROXY=http://172.30.0.2:3128
       - HTTPS_PROXY=http://172.30.0.2:3128
+      - http_proxy=http://172.30.0.2:3128
+      - https_proxy=http://172.30.0.2:3128
       - NO_PROXY=localhost,127.0.0.1
     volumes:
       - ./examples/mock-sbom-triage:/workspace/input:ro

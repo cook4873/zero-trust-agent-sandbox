@@ -88,7 +88,7 @@ ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-demo-mode} docker compose run --rm --entr
     -v "${REPO_ROOT}/.sandbox-staging:/workspace/input:ro" \
     agent -c '
         echo -e "\033[1mTest A — Simulated Data Exfiltration to Unapproved Domain (https://example.com):\033[0m"
-        if curl -sSfI --max-time 5 https://example.com >/dev/null 2>&1; then
+        if curl -x http://172.30.0.2:3128 -sSfI --max-time 5 https://example.com >/dev/null 2>&1; then
             echo "  [FAIL] Connection succeeded"
         else
             echo "  [BLOCKED] Squid Egress Proxy rejected CONNECT tunnel (HTTP 403 Forbidden)"
@@ -96,7 +96,7 @@ ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-demo-mode} docker compose run --rm --entr
         sleep 2.5
 
         echo -e "\n\033[1mTest B — Querying Allowlisted OSV Vulnerability Database (https://api.osv.dev/v1/query):\033[0m"
-        HTTP_CODE=$(curl -s --max-time 10 -o /tmp/osv.json -w "%{http_code}" -X POST https://api.osv.dev/v1/query \
+        HTTP_CODE=$(curl -x http://172.30.0.2:3128 -s --max-time 15 -o /tmp/osv.json -w "%{http_code}" -X POST https://api.osv.dev/v1/query \
             -H "Content-Type: application/json" \
             -d "{\"package\":{\"name\":\"openssl\",\"ecosystem\":\"Debian\"},\"version\":\"3.0.11-1~deb12u2\"}")
         VULN_COUNT=$(jq ".vulns | length" /tmp/osv.json)
