@@ -81,10 +81,12 @@ def main() -> int:
     cleaned_data, stats = scrub_text(raw_data)
 
     args.dst.parent.mkdir(parents=True, exist_ok=True)
+    args.dst.write_text(cleaned_data, encoding="utf-8")
 
-args.dst.write_text(cleaned_data, encoding="utf-8")
-summary = ", ".join(f"{k}={v}" for k, v in stats.items()) or "none"
-print(f"[sanitizer] wrote {args.dst} (redactions: {summary})")
-return 0
-if name == "main":
+    summary = ", ".join(f"{k}={v}" for k, v in stats.items()) or "none"
+    print(f"[sanitizer] wrote {args.dst} (redactions: {summary})")
+    return 0
+
+
+if __name__ == "__main__":
     raise SystemExit(main())
